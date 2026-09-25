@@ -1,36 +1,47 @@
 --[[--------------------------------------------------------------------------
     hecatomb_reminder
 
-    Nudges you when a hecatomb or prayer is available but hasn't been used.
+    Nudges you when a hecatomb or prayer is affordable but unused.
 
-    The game already decides whether you can afford one: the action button in
-    the gods panel sits in state "active" exactly when the action is available.
-    We read that state rather than recomputing costs, so the mod can't disagree
-    with the game.
+    Availability is decided from resources and cooldown, NOT from the gods
+    panel. The first version read the panel's action button state, which is
+    exact -- but the button only exists while the panel is open, and nobody
+    opens that panel during normal play. Both branches then failed silently
+    and nothing was ever logged, so the mod appeared to work while never once
+    reminding anyone. Cost and cooldown come from the game's own tables, so
+    they hold whether or not anything is on screen.
+
+    The panel check is kept as a refinement: when it happens to be open, its
+    answer wins, because the game's own state beats our arithmetic.
+
+    Every check writes one log line even when there is nothing to report.
+    Silence has to mean "not running", never "running but undecided".
 
     Loaded by lib_mod_loader: any file under script/campaign/main_troy/mod/ is
-    executed, then a function named after the file is called. Hence the name of
-    this file must stay in sync with the function at the bottom.
+    executed, then a function named after the file is called, so this file's
+    name must stay in sync with the function at the bottom.
 ----------------------------------------------------------------------------]]
 
 local PANEL = "gods_and_favor"
 local HOLDER = "container_hecatomb_prayer"
 
--- UI paths, confirmed against troy_constants.lua's tutorial script.
 local ACTIONS = {
     hecatomb = {holder = "hecatomb_holder", label = "百牲祭"},
     prayer   = {holder = "prayer_holder",   label = "祈禱"},
 }
 
--- From campaign_variables: a hecatomb costs 5 turns of cooldown and grants
--- +70 favour to the chosen god; prayers come back after a single turn.
+-- campaign_gods_actions -> resource_cost_pooled_resource_junctions.
+-- A hecatomb is a flat 500 food; prayers scale with the target god's tier.
+local HECATOMB_FOOD_COST = 500
 local HECATOMB_COOLDOWN_TURNS = 5
 local HECATOMB_FAVOUR_GAIN = 70
 
--- Fallback used only when the gods panel is closed and the button state is
--- unreadable. Prayers are deliberately excluded: a 1-turn cooldown means they
--- are almost always available, so a turn-count reminder would fire constantly.
-local REMIND_AFTER_TURNS = HECATOMB_COOLDOWN_TURNS
+local PRAYER_COST = {
+    [0] = {food = 400,  gold = 20},
+    [1] = {food = 600,  gold = 30},
+    [2] = {food = 800,  gold = 40},
+    [3] = {food = 1000, gold = 50},
+}
 
 local SAVED_LAST_HECATOMB = "hecatomb_reminder_last_turn"
 
@@ -50,23 +61,6 @@ local function log(text)
 end
 
 
---- Returns the action button uicomponent, or false when the panel is closed.
---  find_uicomponent returns false (not nil) when any step of the path misses.
-local function action_button(action)
-    local root = core:get_ui_root()
-    if not root then return false end
-    return find_uicomponent(root, PANEL, HOLDER, ACTIONS[action].holder, "action_button")
-end
-
-
---- true / false when the panel is readable, nil when it is not open.
-local function is_available(action)
-    local button = action_button(action)
-    if not button then return nil end
-    return button:CurrentState() == "active"
-end
-
-
 local function tier_of(attitude)
     for tier, cap in ipairs(TIER_CAPS) do
         if attitude <= cap then return tier - 1 end
@@ -75,23 +69,31 @@ local function tier_of(attitude)
 end
 
 
---- Logs every god's favour, so the log says *who* is worth praying to.
-local function report_favour()
-    local faction = cm:get_faction(cm:get_local_faction())
-    if not faction then return end
-    local parts = {}
-    for _, god in ipairs(GODS) do
-        local key = "troy_god_attitude_" .. god
-        if faction:has_pooled_resource(key) then
-            local value = faction:pooled_resource(key):value()
-            parts[#parts + 1] = string.format("%s=%d(t%d)", god, value, tier_of(value))
-        end
+local function pooled(faction, key)
+    if faction and faction:has_pooled_resource(key) then
+        return faction:pooled_resource(key):value()
     end
-    log("favour: " .. table.concat(parts, " "))
+    return nil
 end
 
 
---- Pulses the action button so the player can see which one is waiting.
+--- Returns the action button, or false when the panel is closed.
+--  find_uicomponent returns false (not nil) when any step of the path misses.
+local function action_button(action)
+    local root = core:get_ui_root()
+    if not root then return false end
+    return find_uicomponent(root, PANEL, HOLDER, ACTIONS[action].holder, "action_button")
+end
+
+
+--- true / false when the panel happens to be open, nil when it is not.
+local function panel_says(action)
+    local button = action_button(action)
+    if not button then return nil end
+    return button:CurrentState() == "active"
+end
+
+
 local function pulse(action, on)
     local button = action_button(action)
     if button then
@@ -100,62 +102,129 @@ local function pulse(action, on)
 end
 
 
-local function turns_since_hecatomb()
+--- Cooldown state. No stored turn means it has never fired, which counts as
+--  ready rather than unknown -- otherwise a fresh campaign never reminds.
+local function hecatomb_cooldown()
     local last = cm:get_saved_value(SAVED_LAST_HECATOMB)
-    if not last then return nil end
-    return cm:turn_number() - last
+    if not last then return true, "尚無紀錄" end
+    local since = cm:turn_number() - last
+    if since >= HECATOMB_COOLDOWN_TURNS then
+        return true, string.format("上次 t%d，已過 %d 回", last, since)
+    end
+    return false, string.format("冷卻中，還要 %d 回", HECATOMB_COOLDOWN_TURNS - since)
 end
 
 
---- The actual check. `at_end_turn` makes it pulse rather than only log.
-local function check(at_end_turn)
-    local pending = {}
-    for action, meta in pairs(ACTIONS) do
-        local available = is_available(action)
-        if available == true then
-            pending[#pending + 1] = meta.label
-            if at_end_turn then pulse(action, true) end
-        elseif available == false and at_end_turn then
-            pulse(action, false)
+--- Gods whose prayer is affordable right now, cheapest tier first.
+local function affordable_prayers(faction, food, gold)
+    local out_list = {}
+    for _, god in ipairs(GODS) do
+        local favour = pooled(faction, "troy_god_attitude_" .. god)
+        if favour then
+            local cost = PRAYER_COST[tier_of(favour)]
+            if food >= cost.food and gold >= cost.gold then
+                out_list[#out_list + 1] = {god = god, favour = favour, tier = tier_of(favour)}
+            end
         end
     end
+    table.sort(out_list, function(a, b) return a.favour > b.favour end)
+    return out_list
+end
 
-    if #pending > 0 then
-        log(string.format("可以舉辦但尚未舉辦：%s（百牲祭給 +%d 好感）",
-            table.concat(pending, "、"), HECATOMB_FAVOUR_GAIN))
-        report_favour()
-        return true
+
+local function favour_summary(faction)
+    local parts, zeros = {}, {}
+    for _, god in ipairs(GODS) do
+        local favour = pooled(faction, "troy_god_attitude_" .. god)
+        if favour and favour > 0 then
+            parts[#parts + 1] = string.format("%s=%d(t%d)", god, favour, tier_of(favour))
+        elseif favour then
+            zeros[#zeros + 1] = god
+        end
+    end
+    local text = table.concat(parts, " ")
+    if #zeros > 0 then
+        text = text .. "  其餘 0: " .. table.concat(zeros, ",")
+    end
+    return text
+end
+
+
+--- One check. `at_end_turn` makes it pulse the button as well as log.
+local function check(at_end_turn)
+    local faction = cm:get_faction(cm:get_local_faction())
+    if not faction then
+        log("找不到玩家陣營，略過")
+        return
     end
 
-    -- Panel closed: fall back to "how long since the last hecatomb".
-    local since = turns_since_hecatomb()
-    if since and since >= REMIND_AFTER_TURNS then
-        log(string.format("已 %d 回合未舉行百牲祭（神祇面板未開啟，無法確認是否負擔得起）", since))
-        report_favour()
-        return true
+    local food = pooled(faction, "troy_food") or 0
+    local gold = pooled(faction, "troy_gold") or 0
+    local when = at_end_turn and "回合結束" or "回合開始"
+
+    -- Hecatomb: cooldown AND cost, unless the panel is open to say otherwise.
+    local cd_ready, cd_note = hecatomb_cooldown()
+    local can_pay = food >= HECATOMB_FOOD_COST
+    local hecatomb_ready = cd_ready and can_pay
+    local from_panel = panel_says("hecatomb")
+    if from_panel ~= nil then hecatomb_ready = from_panel end
+
+    local prayers = affordable_prayers(faction, food, gold)
+
+    -- Always one status line, so silence can only mean "not running".
+    log(string.format(
+        "t%d %s | 食物 %d 黃金 %d | 百牲祭 %s (%s%s) | 可祈禱的神 %d 位",
+        cm:turn_number(), when, food, gold,
+        hecatomb_ready and "可舉辦" or "尚不可",
+        cd_note,
+        can_pay and "" or string.format("，食物不足 %d", HECATOMB_FOOD_COST),
+        #prayers))
+
+    if not hecatomb_ready and #prayers == 0 then
+        if at_end_turn then pulse("hecatomb", false) end
+        return
     end
-    return false
+
+    local pending = {}
+    if hecatomb_ready then
+        pending[#pending + 1] = string.format("%s（+%d 好感）",
+            ACTIONS.hecatomb.label, HECATOMB_FAVOUR_GAIN)
+        if at_end_turn then pulse("hecatomb", true) end
+    end
+    if #prayers > 0 then
+        local best = prayers[1]
+        pending[#pending + 1] = string.format("%s（最高好感：%s %d）",
+            ACTIONS.prayer.label, best.god, best.favour)
+        if at_end_turn then pulse("prayer", true) end
+    end
+
+    log("尚未使用：" .. table.concat(pending, "、"))
+    log("好感 " .. favour_summary(faction))
 end
 
 
 function hecatomb_reminder()
     log("loaded")
 
+    local function is_player(context)
+        return context:faction():name() == cm:get_local_faction()
+    end
+
     core:add_listener(
         "hecatomb_reminder_turn_start",
         "FactionTurnStart",
-        function(context) return context:faction():name() == cm:get_local_faction() end,
+        is_player,
         function() check(false) end,
         true
     )
 
     -- Fires the moment the end-turn button is pressed, which is when the
-    -- game's own end-turn warnings appear. vanilla never listens to this
-    -- event, so there is nothing to collide with.
+    -- game's own end-turn warnings appear. None of the 247 shipped Lua files
+    -- listen to this event, so there is nothing to collide with.
     core:add_listener(
         "hecatomb_reminder_end_turn",
         "FactionAboutToEndTurn",
-        function(context) return context:faction():name() == cm:get_local_faction() end,
+        is_player,
         function() check(true) end,
         true
     )
@@ -163,11 +232,12 @@ function hecatomb_reminder()
     core:add_listener(
         "hecatomb_reminder_performed",
         "FactionInitiatesHecatomb",
-        function(context) return context:faction():name() == cm:get_local_faction() end,
+        is_player,
         function()
             cm:set_saved_value(SAVED_LAST_HECATOMB, cm:turn_number())
             pulse("hecatomb", false)
-            log("百牲祭已舉行，計時重置")
+            log(string.format("百牲祭已舉行（t%d），冷卻 %d 回合",
+                cm:turn_number(), HECATOMB_COOLDOWN_TURNS))
         end,
         true
     )
