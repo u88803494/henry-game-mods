@@ -27,7 +27,18 @@ import sys
 FERAL_ROOT = os.path.expanduser(
     "~/Library/Application Support/Feral Interactive/Troy/VFS"
 )
-MODS_DIR = os.path.join(FERAL_ROOT, "Local", "mods")
+# Feral's Mac build uses two directories, and only one of them is yours.
+#
+#   local_mods/<name>/<name>.pack   <- put mods HERE
+#   mods/<name>                     -> symlink, created by the launcher
+#
+# The launcher scans local_mods on startup and links each mod into mods/,
+# which is what the game actually loads. mods/ is therefore managed: a pack
+# dropped straight into it is deleted on the next launch. Verified by finding
+# mods/hecatomb_reminder as a symlink back into local_mods, timestamped to the
+# moment the launcher ran.
+SOURCE_DIR = os.path.join(FERAL_ROOT, "Local", "local_mods")
+LINK_DIR = os.path.join(FERAL_ROOT, "Local", "mods")
 GAME_DATA = os.path.join(
     FERAL_ROOT, "User", "AppData", "Roaming", "The Creative Assembly", "Troy"
 )
@@ -52,43 +63,64 @@ def rel_age(path):
 
 
 def check_packs():
-    """Every .pack in the mod folder, with its contents listed."""
-    print("== mod folder ==")
-    print(f"   {MODS_DIR}")
-    if not os.path.isdir(MODS_DIR):
-        print("   MISSING — the game has never created it")
-        return []
-
-    packs = sorted(f for f in os.listdir(MODS_DIR) if f.endswith(".pack"))
-    if not packs:
-        print("   no .pack files")
-        return []
-
+    """Packs in local_mods, plus whether the launcher linked them into mods."""
     from packfile import read_pack
 
     names = []
-    for pack in packs:
-        path = os.path.join(MODS_DIR, pack)
+    print("== local_mods (where mods go) ==")
+    print(f"   {SOURCE_DIR}")
+    if not os.path.isdir(SOURCE_DIR):
+        print("   MISSING")
+        return names
+
+    found = []
+    for dirpath, _dirnames, filenames in os.walk(SOURCE_DIR):
+        for filename in sorted(filenames):
+            if filename.endswith(".pack"):
+                found.append(os.path.join(dirpath, filename))
+
+    if not found:
+        print("   no .pack files")
+        print("   (expected layout: local_mods/my_mod/my_mod.pack)")
+    for path in found:
         size = os.path.getsize(path)
+        shown = os.path.relpath(path, SOURCE_DIR)
+        note = "" if os.sep in shown else "  <- loose at top level, needs its own subfolder"
         try:
             data, index, meta = read_pack(path)
             ok = meta["bytes_accounted"] == meta["total_size"]
             entries = sorted(index)
-            print(f"\n   {pack}  ({size:,} bytes, {rel_age(path)})")
+            print(f"\n   {shown}  ({size:,} bytes, {rel_age(path)}){note}")
             print(f"      structure: {'valid' if ok else 'CORRUPT'}, {len(entries)} entries")
             for entry in entries[:6]:
                 print(f"        {entry}")
             if len(entries) > 6:
                 print(f"        ... and {len(entries) - 6} more")
-            # Lua mods are the ones the mod loader will try to execute by name.
-            # In-pack paths use backslashes, which os.path.basename does not
-            # split on POSIX — take the last segment manually.
             for entry in entries:
                 if entry.endswith(".lua"):
                     names.append(entry.replace("\\", "/").rsplit("/", 1)[-1][:-4])
         except Exception as exc:
-            print(f"\n   {pack}  ({size:,} bytes)")
+            print(f"\n   {shown}  ({size:,} bytes)")
             print(f"      UNREADABLE: {type(exc).__name__}: {exc}")
+
+    print("\n== mods (launcher-managed links) ==")
+    print(f"   {LINK_DIR}")
+    if not os.path.isdir(LINK_DIR):
+        print("   MISSING")
+        return names
+    for name in sorted(os.listdir(LINK_DIR)):
+        path = os.path.join(LINK_DIR, name)
+        if os.path.islink(path):
+            target = os.readlink(path)
+            state = "ok" if os.path.exists(path) else "BROKEN -- target is gone"
+            print(f"   {name:24s} -> link, {state}")
+        elif os.path.isdir(path):
+            packs = [f for f in os.listdir(path) if f.endswith(".pack")]
+            print(f"   {name:24s}    real directory, {len(packs)} pack(s)")
+        else:
+            print(f"   {name:24s}    file  <- will be deleted on next launch")
+    if not any(os.path.islink(os.path.join(LINK_DIR, n)) for n in os.listdir(LINK_DIR)):
+        print("   (no links yet -- launch the game once so the launcher creates them)")
     return names
 
 
