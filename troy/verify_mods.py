@@ -151,9 +151,13 @@ def check_lua_log(expected):
     text = open(path, encoding="utf-8", errors="replace").read()
 
     for section in ("Loading Mods", "Executing Mods"):
-        # Content between this banner and the next one (or end of file).
+        # Each block is: a row of stars, the section name on its own line, the
+        # content, then another row of stars. The stars come *before* the name,
+        # so a pattern expecting them after it never matches and every section
+        # silently reads as empty -- which is how this looked broken while the
+        # mod output right below it was fine.
         pattern = re.compile(
-            re.escape(section) + r"\s*\*+\s*(.*?)(?=\*{10,}|\Z)", re.S
+            re.escape(section) + r"[^\n]*\n(.*?)(?=\*{10,}|\Z)", re.S
         )
         match = pattern.search(text)
         body = (match.group(1).strip() if match else "")
