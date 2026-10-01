@@ -33,8 +33,28 @@ class Rdr:
     def i16(self):
         v=struct.unpack_from('<h',self.d,self.pos)[0]; self.pos+=2; return v
     def u24(self):
+        # The 24-bit optimized ints are stored MOST significant byte first, unlike
+        # every other integer in this format (the 8- and 16-bit variants are
+        # little-endian; verified on a real save: 16-bit needs two bytes in
+        # 100% of 338,219 nodes read little-endian, versus 97.6% big-endian).
+        #
+        # Evidence for this direction, from the same save:
+        #   - all 64 I32_24BIT nodes land inside 32768..131071 when read
+        #     big-endian -- exactly the range that cannot fit in I32_16BIT and
+        #     therefore justifies the wider marker. Read little-endian only 2
+        #     of 64 do, and the low byte is *only ever* 0x00 or 0x01, which no
+        #     genuine little-endian value distribution produces.
+        #   - those values include 64000, 70000, 99999 and 100000 -- obviously
+        #     hand-authored game numbers. Little-endian turns them into
+        #     -6322687 and friends.
+        #   - all 44,388 U32_24BIT nodes need more than 16 bits when read
+        #     big-endian; 180 of them do not when read little-endian.
+        #
+        # Reading these little-endian is what made troy_food and troy_wood come
+        # back as millions (and often negative, below the pool's own minimum of
+        # 0) on the turns where the stockpile happened to exceed 32767.
         b=self.d[self.pos:self.pos+3]; self.pos+=3
-        return b[0]|(b[1]<<8)|(b[2]<<16)
+        return (b[0]<<16)|(b[1]<<8)|b[2]
     def i24(self):
         v=self.u24()
         return v-0x1000000 if v & 0x800000 else v
