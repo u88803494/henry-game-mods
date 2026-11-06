@@ -9,6 +9,7 @@ organized one folder per game.
 
 - [`aoe2/`](aoe2/) — Age of Empires II: Definitive Edition
 - [`troy/`](troy/) — A Total War Saga: TROY
+- [`witcher3/`](witcher3/) — The Witcher 3: Wild Hunt（次世代／重製版 5.x，Mac 透過 Cyder 執行）
 
 ## License
 

@@ -17,3 +17,14 @@ troy/save-parser/*.loc
 
 # Troy save-parser watcher output
 troy/save-parser/*.jsonl
+
+# Witcher 3 AutoLoot: 模組本身的設定檔與（腳本產生的）翻譯，屬於原作者的模組
+witcher3/mods/autoloot-config/AHDAutoLootConfig.xml
+witcher3/mods/autoloot-config/*.w3strings
+
+# Witcher 3: 別人的模組原檔與遊戲設定的備份，只留在本機
+witcher3/backup/
+# 飛行坐騎改過的 Core 是原作者（Nexus 14470）的程式，只留在本機
+witcher3/mods/flying-mounts-tweaks/flyingMountsCore.ws
+# RER 的編譯檔屬於原作者（Nexus 5018）
+witcher3/mods/rer-zh-tw/precompiled.rsblob

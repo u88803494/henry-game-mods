@@ -1,0 +1,11 @@
+AHDAutoLootConfig.xml;
+audio.xml;
+display.xml;
+gameplay.xml;
+gamma.xml;
+graphics.xml;
+hdr.xml;
+hidden.xml;
+hud.xml;
+input.xml;
+localization.xml;

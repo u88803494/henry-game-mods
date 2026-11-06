@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Flying Mounts: Settings > Mods > Flying Mounts > Current mount (personal tweak).
+     Labels are localisation keys from mods\modFlyingMountsCore\content\zh.w3strings
+     (panel_fmc_flying_mounts, option_fmc_current_mount, preset_value_fmc_mount_*).
+     Option values are fixed per mount id; flyingMountsCore.ws maps them in SettingsMountId(). -->
+<UserConfig>
+	<Group id="FlyingMounts" displayName="Mods.fmc_flying_mounts">
+		<VisibleVars>
+			<Var id="FMCCurrentMount" displayName="fmc_current_mount" displayType="OPTIONS">
+				<OptionsArray>
+					<Option id="0" displayName="fmc_mount_forktail">
+						<Entry varId="FMCCurrentMount" value="0"/>
+					</Option>
+					<Option id="1" displayName="fmc_mount_griffin">
+						<Entry varId="FMCCurrentMount" value="1"/>
+					</Option>
+					<Option id="2" displayName="fmc_mount_royalwyvern">
+						<Entry varId="FMCCurrentMount" value="2"/>
+					</Option>
+					<Option id="3" displayName="fmc_mount_archgriffin">
+						<Entry varId="FMCCurrentMount" value="3"/>
+					</Option>
+					<Option id="4" displayName="fmc_mount_cockatrice">
+						<Entry varId="FMCCurrentMount" value="4"/>
+					</Option>
+				</OptionsArray>
+			</Var>
+		</VisibleVars>
+	</Group>
+</UserConfig>
