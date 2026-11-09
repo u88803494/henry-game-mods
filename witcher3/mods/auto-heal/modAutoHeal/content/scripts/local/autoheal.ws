@@ -146,6 +146,10 @@ function AutoRaffard_Cooldown() : float			{ return 15.0; }
 // put it away again on leaving if the mod raised it.
 function AutoTorch_Enabled() : bool				{ return true; }
 
+// Light raised in caves: the Oil Lamp (蠟燭燈) if Geralt carries one, otherwise a Torch.
+function AutoTorch_PreferredLight() : name		{ return 'Oil Lamp'; }
+function AutoTorch_FallbackLight() : name		{ return 'Torch'; }
+
 // Seconds to wait for the torch to spawn before restoring the selected quick slot item.
 function AutoTorch_RestoreTimeout() : float		{ return 5.0; }
 
@@ -417,9 +421,11 @@ timer function AutoHeal_Tick(dt : float, id : int)
 function AutoTorch_Update(now : float)
 {
 	var inCave, holding : bool;
+	var held : name;
 
 	inCave = IsInInterior() && !IsInSettlement();
-	holding = IsHoldingItemInLHand() && inv.GetItemName(currentlyEquipedItemL) == 'Torch';
+	held = inv.GetItemName(currentlyEquipedItemL);
+	holding = IsHoldingItemInLHand() && (held == AutoTorch_PreferredLight() || held == AutoTorch_FallbackLight());
 
 	if(inCave && IsInCombat())
 	{
@@ -464,7 +470,9 @@ function AutoTorch_Raise(now : float) : bool
 		|| !IsActionAllowed(EIAB_UsableItem) || IsUsableItemLBlocked())
 		return false;
 
-	torches = inv.GetItemsByName('Torch');
+	torches = inv.GetItemsByName(AutoTorch_PreferredLight());
+	if(torches.Size() <= 0)
+		torches = inv.GetItemsByName(AutoTorch_FallbackLight());
 	if(torches.Size() <= 0)
 	{
 		autoTorch_combatStowed = false;	// nothing to raise, stop retrying
