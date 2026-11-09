@@ -17,6 +17,24 @@ troy/save-parser/*.loc
 
 # Troy save-parser watcher output
 troy/save-parser/*.jsonl
+troy/save-parser/ts/*.log
+troy/save-parser/ts/*.json
+troy/save-parser/turn_report.err
+troy/save-parser/turn_report.log
+troy/save-parser/turn_report_watch.out
+troy/save-parser/ts/*.err
+
+# RE4: pak 內含 Capcom 遊戲資料，只留在本機，不上 GitHub
+re4/mods/**/*.pak
+# smallkey 的原版是別人（upisud20）的模組，只留在本機參考
+re4/mods/smallkey/original-xiaoyaoshi5/
+# REE.PAK.Tool 上游沒有授權條款，不能在公開 repo 散布
+re4/tools/REE.PAK.Tool/
+# 別人的工具（MIT）先不放，re4/tools/README.md 有上游連結和 commit
+re4/tools/ree-pak-rs/
+re4/tools/REMSG_Converter/
+# Rust 建置產物
+re4/tools/*/target/
 
 # Witcher 3 AutoLoot: 模組本身的設定檔與（腳本產生的）翻譯，屬於原作者的模組
 witcher3/mods/autoloot-config/AHDAutoLootConfig.xml
