@@ -1,0 +1,7 @@
+[package]
+name = "hashcalc"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ree-pak-core = { path = "../ree-pak-rs/ree-pak-core" }
