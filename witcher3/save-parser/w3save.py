@@ -254,7 +254,7 @@ def decode_datetime(v):
 # layout that parses cleanly is used, so in-between versions (v63) need no special case.
 
 class Item:
-    __slots__ = ('name', 'qty', 'durability', 'flags', 'uid', 'tags', 'slots', 'abilities', 'category', 'dye',
+    __slots__ = ('name', 'qty', 'durability', 'flags', 'uid', 'tags', 'slots', 'abilities', 'category', 'dye', 'enchant',
                  'appearance')
 
 
@@ -269,7 +269,13 @@ def _parse_item(sv, p, has_dye, has_trailing):
     flags2 = d[p + 5]
     p += 13
     it.dye = None
+    it.enchant = None
     if has_dye:
+        # Enchanted gear (runewright) stores the runeword/glyphword and its "_Stats"
+        # ability before the dye, e.g. "Glyphword 7", "Glyphword 7 _Stats".
+        first = struct.unpack_from('<H', d, p)[0]
+        if 0 < first <= len(sv.names) and N(first).startswith(('Runeword', 'Glyphword')):
+            it.enchant = N(first); p += 4
         it.dye = N(struct.unpack_from('<H', d, p)[0]); p += 4
         if not it.dye.lower().startswith('dye'):
             raise ValueError('bad dye')
@@ -295,6 +301,11 @@ def _parse_item(sv, p, has_dye, has_trailing):
     it.category = None
     if it.flags & 0x20:
         it.category = N(struct.unpack_from('<H', d, p)[0]); p += 2
+    if it.enchant:
+        # Enchanted gear: u8 n, n * u16 enchantment abilities, before the appearance.
+        n = d[p]; p += 1
+        if n > 8: raise ValueError('too many enchant abilities')
+        p += 2 * n
     it.appearance = None
     if has_trailing:
         look = struct.unpack_from('<H', d, p)[0]; p += 2
