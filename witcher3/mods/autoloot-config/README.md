@@ -5,7 +5,7 @@
 
 | 檔案 | 在 git 裡 | 說明 |
 |---|---|---|
-| `dx12filelist.txt`、`dx11filelist.txt` | ✅ | 自己建的。5.01 的遊戲資料夾裡原本沒有，列出 `user_config_matrix/pc/` 裡全部的 `.xml`（每行 `檔名.xml;`，Windows 換行）。兩個內容相同 |
+| `dx12filelist.txt`、`dx11filelist.txt` | ✅ | 自己建的。5.01 的遊戲資料夾裡原本沒有，列出 `user_config_matrix/pc/` 裡全部的 `.xml`（每行 `檔名.xml;`，Windows 換行）。兩個內容相同。這份是目前遊戲裡的完整清單，含 RER、昆特地圖、飛行坐騎、SwordFX；沒裝那些 mod 的話要刪掉對應的行 |
 | `AHDAutoLootConfig.xml` | ❌ | 模組附的設定選單定義，原作者的檔案 |
 | `zh.w3strings` | ❌ | 繁中選單文字，用 [`../../save-parser/mod-translations/autoloot_zh.py`](../../save-parser/mod-translations/autoloot_zh.py) 從模組的 `cn.w3strings` 產生 |
 

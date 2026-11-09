@@ -12,3 +12,4 @@ localization.xml;
 modGwentPlayersMap.xml;
 random-encounter-reworked.xml;
 flyingMountsSettings.xml;
+SwordFXRemaster.xml;

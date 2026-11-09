@@ -2,7 +2,7 @@
 
 `flyingMountsCore.ws` 是改過的版本，覆蓋 `mods/modFlyingMountsCore/content/scripts/local/flyingMountsCore.ws`。它是原作者的程式，只留在本機（列在 `.gitignore`），不放上 GitHub；下面記的是改了什麼。
 
-- 所有簡體中文字串轉成繁體（繁中字型沒有「骑、键、飞」等簡體字，會顯示方塊）；`modFlyingMountsRoyalWyvern` 的 provider 也一樣轉過
+- 所有簡體中文字串轉成繁體（繁中字型沒有「骑、键、飞」等簡體字，會顯示方塊）；五個坐騎的中文名見下面「坐騎中文名」
 - `Land()`：按 X 降落的高度上限 3 m → 25 m
 - 降落時下降速度 2.5 → 5 m/s
 - 2026-11-04：換坐騎改到「設定 → 模組 → 飛行坐騎 → 目前坐騎」（見下）
@@ -37,7 +37,11 @@
 - 下拉選單的文字是固定的，不會標「（未解鎖）」。
 - 以後裝了新的坐騎 provider，要在 `SettingsMountId()`／`SettingsValueOf()`、xml、`build_strings.py` 三個地方都加一筆。
 
-原檔備份：
+## 坐騎中文名
+
+五個坐騎各是獨立的 Nexus 模組，腳本是原作者的，不放進來。[`mount-names-zh-tw.json`](mount-names-zh-tw.json) 只記自己改的兩個字串（2026-11-06 從遊戲裡抓出來）。重裝坐騎模組後，打開 `script` 指到的檔案，把 `value.labelZH`、`value.requirementZH` 換成這裡的值。除了簡轉繁，也統一成遊戲內譯名，例如「鸡蛇」→「石化雞蛇」、「费雷斯达尔的“巨龙”委托」→「費雷斯達的「委託：巨龍」」。
+
+原檔備份（`witcher3/backup/` 不進 git，只在本機）：
 
 - `../../backup/2026-11-03-flyingmounts-zh/`：轉繁體之前的版本（含 `flyingMountsMenu.ws.orig`）
 - `../../backup/2026-11-04-flyingmounts-settings/`：改設定選單之前的 `flyingMountsCore.ws`、`flyingMountsMenu.ws`（暫停選單版，「坐騎」插在「繼續」下面）和兩個 filelist

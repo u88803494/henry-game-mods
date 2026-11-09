@@ -1,0 +1,37 @@
+[
+  {
+    "id": "fm_forktail",
+    "mod": "modFyresdalMount",
+    "script": "content/scripts/local/fyresdalMount.ws",
+    "labelZH": "叉尾龍",
+    "requirementZH": "完成費雷斯達的「委託：巨龍」。"
+  },
+  {
+    "id": "gm_griffin",
+    "mod": "modGriffinMount",
+    "script": "content/scripts/local/griffinMount.ws",
+    "labelZH": "獅鷲獸",
+    "requirementZH": "擊敗白果園的獅鷲獸。"
+  },
+  {
+    "id": "fmc_royalwyvern",
+    "mod": "modFlyingMountsRoyalWyvern",
+    "script": "content/scripts/local/fmcRoyalWyvernProvider.ws",
+    "labelZH": "皇家翼手龍",
+    "requirementZH": "安裝後即可使用。"
+  },
+  {
+    "id": "fmc_archgriffin",
+    "mod": "modFlyingMountsArchgriffin",
+    "script": "content/scripts/local/fmcArchgriffinProvider.ws",
+    "labelZH": "大獅鷲獸",
+    "requirementZH": "安裝後即可使用。"
+  },
+  {
+    "id": "fmc_cockatrice",
+    "mod": "modFlyingMountsCockatrice",
+    "script": "content/scripts/local/fmcCockatriceProvider.ws",
+    "labelZH": "石化雞蛇",
+    "requirementZH": "安裝後即可使用。"
+  }
+]

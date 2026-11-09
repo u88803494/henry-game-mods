@@ -9,3 +9,7 @@ hidden.xml;
 hud.xml;
 input.xml;
 localization.xml;
+modGwentPlayersMap.xml;
+random-encounter-reworked.xml;
+flyingMountsSettings.xml;
+SwordFXRemaster.xml;

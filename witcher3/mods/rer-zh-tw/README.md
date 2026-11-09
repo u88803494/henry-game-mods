@@ -1,5 +1,7 @@
 # RER 繁體中文化
 
+> **來源與權利**：[Random Encounters Reworked](https://github.com/Aelto/tw3-random-encounters-reworked)（作者 Aeltoth，[Nexus 5018](https://www.nexusmods.com/witcher3/mods/5018)）。這裡只是個人用的繁中翻譯，`menu_descriptors/` 是原作者腳本換上中文字串的版本，著作權屬於原作者。原作者如有意見，我會立即移除。
+
 Random Encounters Reworked（Nexus 5018，4.0.2）附的 `zh.w3strings` 內容其實是英文。這裡把它換成繁體中文。
 
 - `zh-tw.json`：手翻字串，鍵是字串 id 的末三碼（id = 2115018000 + 鍵）
@@ -16,4 +18,4 @@ python3 build.py "<遊戲>/mods/modrandom_encounters_reworked/content" "<遊戲>
 
 所以 `precompiled.rsblob` 是直接改二進位的版本：rsblob 裡的字串格式是 `0x07` + RED cint 長度 + 原始位元組（不以 NUL 結尾），把中文 UTF-8 寫進原位置、不足的長度補空白，長度值和檔案大小都不變。中文位元組數必須 ≤ 原英文。
 
-原檔備份：`../../backup/2026-11-03-rer-zh/zh.w3strings.orig`。改完要重開遊戲才生效。
+原檔備份（不進 git，只在本機）：`../../backup/2026-11-03-rer-zh/zh.w3strings.orig`。改完要重開遊戲才生效。
