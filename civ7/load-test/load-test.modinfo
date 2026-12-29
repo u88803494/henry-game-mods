@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mod id="henry-load-test" version="1" xmlns="ModInfo">
+  <Properties>
+    <Name>Henry Load Test</Name>
+    <Description>Writes one line to the log. No gameplay changes.</Description>
+    <Authors>Henry</Authors>
+    <Version>1</Version>
+    <AffectsSavedGames>0</AffectsSavedGames>
+  </Properties>
+  <Dependencies>
+    <Mod id="base-standard" title="LOC_MODULE_BASE_STANDARD_NAME"/>
+  </Dependencies>
+  <ActionCriteria>
+    <Criteria id="always">
+      <AlwaysMet/>
+    </Criteria>
+  </ActionCriteria>
+  <ActionGroups>
+    <ActionGroup id="henry-load-test-game" scope="game" criteria="always">
+      <Actions>
+        <UIScripts>
+          <Item>ui/load-test.js</Item>
+        </UIScripts>
+      </Actions>
+    </ActionGroup>
+  </ActionGroups>
+</Mod>
