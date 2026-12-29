@@ -17,3 +17,6 @@ troy/save-parser/*.loc
 
 # Troy save-parser watcher output
 troy/save-parser/*.jsonl
+
+# Civ VII saves and log backups — never commit.
+*.Civ7Save

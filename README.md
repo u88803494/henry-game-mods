@@ -8,6 +8,7 @@ organized one folder per game.
 ## Games
 
 - [`aoe2/`](aoe2/) — Age of Empires II: Definitive Edition
+- [`civ7/`](civ7/) — Sid Meier's Civilization VII
 - [`troy/`](troy/) — A Total War Saga: TROY
 
 ## License
