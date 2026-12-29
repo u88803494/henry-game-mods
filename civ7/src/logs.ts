@@ -44,14 +44,15 @@ export function readStats(folder: string): Stats[] {
 /** 蓋房子、採資源這類每回合一堆的事件不列 */
 const ROUTINE = /CONSTRUCT_BUILDING|GATHER_RESOURCE|POPULATION_HEIGHT|FIND_RIVER|POLICY_SLOTS|TRADITION_|TRAIN_UNIT/;
 
-export function readEvents(folder: string): { turn: number; text: string }[] {
+/** 只讀某個文明（繁中名稱）的事件 */
+export function readEvents(folder: string, civ: string): { turn: number; text: string }[] {
   return readRows(folder, "Game_Gossip.csv")
-    .filter((row) => !ROUTINE.test(row[5]))
+    .filter((row) => row[2] === civ && !ROUTINE.test(row[5]))
     .map((row) => ({ row, details: row.slice(6).filter(Boolean) }))
     .filter(({ details }) => details.length > 0) // 有些事件遊戲沒寫內容，列了也看不出什麼
     .map(({ row, details }) => ({
       turn: Number(row[0]),
-      text: `${row[1]}：${row[5].replace("GOSSIP_", "")} ${details.join("、")}`,
+      text: `${row[5].replace("GOSSIP_", "")} ${details.join("、")}`,
     }));
 }
 
