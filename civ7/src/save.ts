@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { inflateSave } from "./inflate.ts";
 
 export type City = {
-  /** 遊戲內部的名字，例如 LOC_CITY_NAME_PERSIA1 */
+  /** 遊戲內部的名字，例如 LOC_CITY_NAME_PERSIA1。沒看過自己改名的城市，可能直接是文字 */
   key: string;
   x: number;
   y: number;
@@ -30,13 +30,13 @@ export function parseSave(path: string): Save {
   const body = inflateSave(file);
   // 壓縮資料前面有一段沒壓縮的檔頭，放回合、時代、玩家
   const header = file.subarray(0, file.indexOf(Buffer.from([0, 0, 1, 0, 0x78, 0x9c])));
-  return {
+  return check({
     age: readAge(header),
     turn: readTurn(header),
     players: readPlayers(header),
     cities: readCities(body),
     history: readHistory(body),
-  };
+  });
 }
 
 function readAge(header: Buffer): string {
@@ -60,11 +60,11 @@ const CIV_KEY = 0xde409776;
 function readPlayers(header: Buffer): Player[] {
   const starts = findAll(header, uint32(LEADER_KEY)).filter((at) => readHeaderText(header, at).startsWith("LEADER_"));
   const all = starts.map((at, i) => {
-    // 換時代後同一段會先出現一個 RANDOM，後面那個才是真正的文明
+    // 選隨機的玩家先寫 RANDOM，後面才是真正的文明；城邦和空位用的假文明不算
     const civ = findAll(header, uint32(CIV_KEY))
       .filter((civAt) => civAt > at && civAt < (starts[i + 1] ?? header.length))
       .map((civAt) => readHeaderText(header, civAt))
-      .find((text) => text.startsWith("CIVILIZATION_") && !text.startsWith("CIVILIZATION_LEVEL_"));
+      .find((text) => /^CIVILIZATION_(?!LEVEL_|PLACEHOLDER_|NONE$)/.test(text));
     return { id: header.readUInt32LE(at - 4), leader: readHeaderText(header, at), civ: civ ?? "UNKNOWN" };
   });
 
@@ -88,60 +88,64 @@ function readHeaderText(header: Buffer, keyAt: number): string {
   return header.toString("latin1", keyAt + 20, keyAt + 20 + length).replace(/\0.*$/s, "");
 }
 
-/**
- * 城市紀錄沒有目錄可查，所以從城名找起：
- * 城名前面固定有三個彼此對得上的數字，三個都符合才算城市。
- */
-function readCities(body: Buffer): City[] {
-  const cities: City[] = [];
-  for (let name = body.indexOf("LOC_"); name !== -1; name = body.indexOf("LOC_", name + 1)) {
-    if (name < 400) continue;
-    const length = body.readUInt32LE(name - 4);
-    const isCityRecord =
-      length >= 8 &&
-      length <= 80 &&
-      body.readUInt32LE(name - 8) === 1 &&
-      body.readUInt32LE(name - 12) === length + 12 &&
-      body.readInt32LE(name - 17) === -1;
-    if (!isCityRecord) continue;
+/** 每筆城市紀錄都有這 20 bytes，後面依序是 x、y、-1，再來是城名。 */
+const CITY_MARK = Buffer.from("36c07f9800040000d209ea5e0204000008000000", "hex");
 
-    const key = body.toString("latin1", name, name + length);
-    if (!/^[A-Z0-9_]+$/.test(key)) continue;
-    const end = name + length;
-    cities.push({
-      key,
+function readCities(body: Buffer): City[] {
+  return findAll(body, CITY_MARK).map((mark) => {
+    const name = mark + 45;
+    const end = name + body.readUInt32LE(name - 4);
+    return {
+      key: body.toString("utf8", name, end),
       x: body.readInt32LE(name - 25),
       y: body.readInt32LE(name - 21),
       owner: body.readInt32LE(name - 289),
       population: body.readInt32LE(end + 28),
       isTown: body.readInt32LE(end + 4) === 0,
-    });
-  }
-  return cities;
+    };
+  });
 }
 
-/** 只讀「每回合一個數值」的曲線，數值以 1/256 為單位 */
+/** 資料集分兩種：1 是每回合一個數值，2 是那回合發生幾次。這裡只要 1。 */
+const PER_TURN = 1;
+
+/** 每個資料集緊接著下一個，接不上就代表讀歪了。數值以 1/256 為單位。 */
 function readHistory(body: Buffer): History {
   const history: History = {};
   const prefix = "REPLAYDATASET_";
-  for (let at = body.indexOf(prefix); at !== -1; at = body.indexOf(prefix, at + 1)) {
-    const idLength = body.readUInt32LE(at - 4);
-    if (idLength < prefix.length || idLength > 80) continue;
-    const id = body.toString("latin1", at + prefix.length, at + idLength);
-    let pos = at + idLength;
-    pos += 4 + body.readUInt32LE(pos); // 跳過顯示用的標題
-    const count = body.readUInt32LE(pos + 9);
-    pos += 13;
+  let at = body.indexOf(prefix);
+  while (at !== -1) {
+    const idEnd = at + body.readUInt32LE(at - 4);
+    const id = body.toString("latin1", at + prefix.length, idEnd);
+    const info = idEnd + 4 + body.readUInt32LE(idEnd); // 跳過顯示用的標題
+    const kind = body[info + 5];
+    const start = info + 13;
+    const end = start + body.readUInt32LE(info + 9) * 12;
+    const next = body.indexOf(prefix, start);
+    if (end > body.length || (next !== -1 && next !== end + 4)) throw new Error(`歷史數值 ${id} 的長度不對`);
 
-    const series: Record<number, Record<number, number>> = {};
-    for (let i = 0; i < count; i++, pos += 12) {
-      const player = body.readUInt32LE(pos);
-      const turn = body.readUInt32LE(pos + 4);
-      (series[player] ??= {})[turn] = body.readInt32LE(pos + 8) / 256;
+    if (kind === PER_TURN) {
+      const series: Record<number, Record<number, number>> = {};
+      for (let pos = start; pos < end; pos += 12) {
+        const player = body.readUInt32LE(pos);
+        const turn = body.readUInt32LE(pos + 4);
+        (series[player] ??= {})[turn] = body.readInt32LE(pos + 8) / 256;
+      }
+      history[id] = series;
     }
-    history[id] = series;
+    at = next;
   }
   return history;
+}
+
+/** 遊戲更新改了格式時，寧可報錯，也不要印出少了城市的戰報 */
+function check(save: Save): Save {
+  for (const id of ["SCIENCEPERTURN", "CULTURE", "TOTALGOLD"]) {
+    if (!save.history[id]) throw new Error(`找不到歷史數值 ${id}，遊戲可能改了存檔格式`);
+  }
+  // 第 1 回合還沒建城，沒有城市是正常的
+  if (save.turn > 1 && save.cities.length === 0) throw new Error("一座城市都沒讀到，遊戲可能改了存檔格式");
+  return save;
 }
 
 function uint32(value: number): Buffer {

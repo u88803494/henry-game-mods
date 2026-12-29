@@ -30,7 +30,8 @@ export function latestLogs(): string | undefined {
 }
 
 export function readStats(folder: string): Stats[] {
-  return readRows(folder, "Player_Stats.csv").map((row) => {
+  // 遊戲可能正寫到一半，欄位不齊的那列不要
+  return readRows(folder, "Player_Stats.csv").filter((row) => row.length >= 21).map((row) => {
     const n = row.map(Number);
     return {
       turn: n[0], player: n[1], cities: n[2], towns: n[3], settlementCap: n[4],

@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, utimesSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { BACKUP, GAME_DATA } from "./paths.ts";
 
@@ -22,11 +22,31 @@ export function backup(): { saves: number; logs: number } {
   const logRoot = join(GAME_DATA, "Logs");
   // Startup.log 只在開遊戲時寫一次，拿它的時間當「這次開遊戲」的名字
   const launch = stamp(statSync(join(logRoot, "Startup.log")).mtime);
-  for (const file of readdirSync(logRoot)) {
-    if (!file.endsWith(".csv")) continue;
-    if (copyIfChanged(join(logRoot, file), join(BACKUP, "logs", launch, file))) logs++;
-  }
+  // 只抄 .csv：.log 裡有登入權杖和本機路徑，不要抄
+  const files = readdirSync(logRoot).filter((file) => file.endsWith(".csv"));
+  const folder = logFolder(logRoot, files, join(BACKUP, "logs", launch));
+  for (const file of files) if (copyIfChanged(join(logRoot, file), join(folder, file))) logs++;
   return { saves, logs };
+}
+
+/**
+ * Logs 平常只會往後加。內容接不上之前的備份，就是遊戲清空重寫了，
+ * 這時換一個新資料夾（名字後面加 -02、-03…），不蓋掉舊的。
+ */
+function logFolder(logRoot: string, files: string[], base: string): string {
+  let folder = base;
+  for (let i = 2; existsSync(folder); i++) {
+    const next = `${base}-${String(i).padStart(2, "0")}`;
+    const continues = files.every((file) => {
+      const copy = join(folder, file);
+      if (!existsSync(copy)) return true;
+      const old = readFileSync(copy);
+      return readFileSync(join(logRoot, file)).subarray(0, old.length).equals(old);
+    });
+    if (continues && !existsSync(next)) return folder;
+    folder = next;
+  }
+  return folder;
 }
 
 function copyIfChanged(from: string, to: string): boolean {

@@ -5,12 +5,12 @@ import { latestLogs, readEvents, readStats } from "./logs.ts";
 import { zh } from "./names.ts";
 import { BACKUP } from "./paths.ts";
 import { type City, parseSave, type Save } from "./save.ts";
+import { AGES, currentLine, currentStretch } from "./timeline.ts";
 
 const ME = 0;
-const AGES = ["ANTIQUITY", "EXPLORATION", "MODERN"];
 const AGE_NAMES: Record<string, string> = { ANTIQUITY: "古典", EXPLORATION: "探索", MODERN: "近代" };
 
-/** 目前這一場的所有存檔，從早排到晚。同一回合有好幾個就留最後存的。 */
+/** 目前這一場的存檔，從早排到晚。同一回合有好幾個就留最後存的。 */
 function loadGame(): Save[] {
   const folder = join(BACKUP, "saves");
   const saves = readdirSync(folder)
@@ -25,14 +25,8 @@ function loadGame(): Save[] {
         return [];
       }
     });
-  const latest = saves.at(-1);
-  if (!latest) throw new Error(`${folder} 裡沒有可以讀的存檔`);
-
-  // 存檔裡沒找到「哪一場」的編號，先用對手名單分辨
-  const game = (save: Save) => save.players.map((p) => p.leader).join();
-  const byTurn = new Map<string, Save>();
-  for (const save of saves) if (game(save) === game(latest)) byTurn.set(`${save.age} ${save.turn}`, save);
-  return [...byTurn.values()].sort((a, b) => AGES.indexOf(a.age) - AGES.indexOf(b.age) || a.turn - b.turn);
+  if (saves.length === 0) throw new Error(`${folder} 裡沒有可以讀的存檔`);
+  return currentLine(saves);
 }
 
 const when = (save: Save) => `${AGE_NAMES[save.age] ?? save.age} ${save.turn}`;
@@ -48,8 +42,8 @@ function describeNow(save: Save): string[] {
   const lines = [`## 現在：${when(save)}`, ""];
 
   const logs = latestLogs();
-  const stats = logs ? readStats(logs) : [];
-  const turn = Math.max(...stats.map((s) => s.turn));
+  const stats = logs ? currentStretch(readStats(logs)) : [];
+  const turn = stats.at(-1)?.turn ?? 0;
   // Logs 只記得最近一次開遊戲，回合跟存檔差太多就不是同一段
   const fresh = stats.length > 0 && Math.abs(turn - save.turn) <= 1;
   if (fresh) {
@@ -59,7 +53,7 @@ function describeNow(save: Save): string[] {
       "| 玩家 | 文明 | 回合 | 城市＋城鎮／上限 | 陸軍 | 海軍 | 金幣（每回合） | 科技 | 文化 | 生產 | 食物 | 幸福 | 影響力 |",
       "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     );
-    const newest = new Map(stats.sort((a, b) => a.turn - b.turn).map((s) => [s.player, s]));
+    const newest = new Map(stats.map((s) => [s.player, s]));
     for (const s of [...newest.values()].sort((a, b) => a.player - b.player)) {
       const player = save.players.find((p) => p.id === s.player);
       if (!player) continue;
@@ -81,7 +75,7 @@ function describeNow(save: Save): string[] {
   }
 
   if (logs && fresh) {
-    const events = readEvents(logs).filter((e) => e.turn >= turn - 1);
+    const events = currentStretch(readEvents(logs)).filter((e) => e.turn >= turn - 1);
     lines.push("", "最近兩回合的事件：", "", ...events.map((e) => `- 第 ${e.turn} 回合 ${e.text}`));
   }
   return lines;
@@ -99,6 +93,7 @@ function describeChanges(before: Save, after: Save): string[] {
       changes.push(`${ownerName(after, city.owner)}多了${name}`);
       continue;
     }
+    if (was.key !== city.key) changes.push(`${zh(was.key)}改名${name}`);
     if (was.owner !== city.owner) {
       changes.push(`${name}從${ownerName(before, was.owner)}變成${ownerName(after, city.owner)}的`);
     }
@@ -117,8 +112,8 @@ function describeTimeline(saves: Save[]): string[] {
     if (changes.length) lines.push(`- **${when(saves[i - 1])} → ${when(saves[i])}**：${changes.join("；")}`);
   }
 
-  lines.push("", "## 每回合數值", "", "遊戲自己記在存檔裡的，格式是「我／對手裡最高的」。", "");
-  lines.push("| 回合 | 科技 | 文化 | 存款 |", "|---|---|---|---|");
+  lines.push("", "## 每回合數值", "", "遊戲自己記在存檔裡的，格式是「我／對手裡最高的」。存款是當回合收入入帳前的，所以比上面的金幣少。", "");
+  lines.push("| 回合 | 科技 | 文化 | 存款（入帳前） |", "|---|---|---|---|");
   for (const age of AGES) {
     const last = saves.filter((s) => s.age === age).at(-1);
     if (!last) continue;
@@ -136,6 +131,10 @@ function describeTimeline(saves: Save[]): string[] {
   return lines;
 }
 
-backup();
+try {
+  backup();
+} catch (error) {
+  console.error(`這次沒備份成功，改用之前的備份：${(error as Error).message}`);
+}
 const saves = loadGame();
 console.log([...describeNow(saves.at(-1)!), "", ...describeTimeline(saves)].join("\n"));
