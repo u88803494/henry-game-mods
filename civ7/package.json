@@ -1,0 +1,6 @@
+{
+  "name": "civ7-report",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" }
+}
